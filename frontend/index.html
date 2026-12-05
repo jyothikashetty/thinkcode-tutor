@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ThinkCode - Socratic Debugging Tutor</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>ThinkCode</h1>
+    <p class="subtitle">Find your own bug with small guiding hints (no full answers!)</p>
+
+    <label for="codeInput">Paste your code:</label>
+    <textarea id="codeInput" rows="7" placeholder="Paste your code here..."></textarea>
+
+    <label for="errorInput">Paste error message (if you have one):</label>
+    <input id="errorInput" type="text" placeholder="Example: IndexError: list index out of range" />
+
+    <button id="startBtn" type="button">Start Debugging</button>
+
+    <div id="chatBox" class="chat-box"></div>
+
+    <div id="replyArea" class="reply-area" style="display: none;">
+      <label for="replyInput">Your answer / what you think:</label>
+      <input id="replyInput" type="text" placeholder="Type your answer to the tutor's question..." />
+      <button id="sendReplyBtn" type="button">Send Answer</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
