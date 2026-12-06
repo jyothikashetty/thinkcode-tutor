@@ -5,6 +5,7 @@ const chatBox = document.getElementById("chatBox");
 const replyArea = document.getElementById("replyArea");
 const replyInput = document.getElementById("replyInput");
 const sendReplyBtn = document.getElementById("sendReplyBtn");
+const languageSelect = document.getElementById("languageSelect");
 
 let currentSessionId = null;
 
@@ -33,7 +34,11 @@ startBtn.addEventListener("click", async () => {
     const res = await fetch("/api/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, error })
+      body: JSON.stringify({
+  code,
+  error,
+  language: languageSelect.value
+})
     });
     const data = await res.json();
     currentSessionId = data.sessionId;
@@ -58,7 +63,13 @@ sendReplyBtn.addEventListener("click", async () => {
     const res = await fetch("/api/reply", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId: currentSessionId, reply })
+      body: JSON.stringify({
+  sessionId: currentSessionId,
+  reply,
+  code: codeInput.value.trim(),
+  error: errorInput.value.trim(),
+  language: languageSelect.value
+})
     });
     const data = await res.json();
     thinkingMsg.remove();

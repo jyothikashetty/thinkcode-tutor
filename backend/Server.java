@@ -25,6 +25,7 @@ public class Server {
     static class SessionData {
         String code;
         String error;
+        String language;
         int hintLevel = 1;
         StringBuilder history = new StringBuilder();
     }
@@ -37,7 +38,6 @@ public class Server {
         server.createContext("/", exchange -> serveFrontendFile(exchange));
         server.createContext("/api/start", exchange -> handleStart(exchange));
         server.createContext("/api/reply", exchange -> handleReply(exchange));
-
         server.setExecutor(null);
         System.out.println("ThinkCode server running at http://localhost:8080");
         server.start();
@@ -76,11 +76,13 @@ public class Server {
         String body = readBody(exchange.getRequestBody());
         String code = extractJsonValue(body, "code");
         String error = extractJsonValue(body, "error");
+        String language = extractJsonValue(body, "language");
 
         int id = sessionCounter.getAndIncrement();
         SessionData session = new SessionData();
         session.code = code;
         session.error = error;
+        session.language = language;
         session.history.append("Student code:\n").append(code).append("\nError: ").append(error).append("\n");
         sessions.put(id, session);
 
@@ -98,14 +100,27 @@ public class Server {
         String body = readBody(exchange.getRequestBody());
         int sessionId = Integer.parseInt(extractJsonValue(body, "sessionId"));
         String reply = extractJsonValue(body, "reply");
+        String updatedCode = extractJsonValue(body, "code");
+String updatedError = extractJsonValue(body, "error");
+System.out.println("LATEST CODE RECEIVED: " + updatedCode);
 
         SessionData session = sessions.get(sessionId);
         if (session == null) {
             sendJson(exchange, "{\"question\":\"Session not found. Please click Start Debugging again.\"}");
             return;
         }
+        session.code = updatedCode;
+session.error = updatedError;
 
-        session.hintLevel++;
+session.history.append("Updated student code:\n")
+               .append(updatedCode)
+               .append("\nUpdated error: ")
+               .append(updatedError)
+               .append("\n");
+
+        if (session.hintLevel < 4) {
+    session.hintLevel++;
+}
         session.history.append("Student: ").append(reply).append("\n");
 
         String question = askGeminiTutor(session);
@@ -115,29 +130,40 @@ public class Server {
     }
 
     private static String askGeminiTutor(SessionData session) {
-        String apiKey = System.getenv("GEMINI_API_KEY");
+     String apiKey = System.getenv("GROQ_API_KEY");
         if (apiKey == null || apiKey.isBlank()) {
-            return "API key missing! Set GEMINI_API_KEY in your terminal and restart the server.";
+            return "API key missing! Set GROQ_API_KEY in Render.";
         }
 
         String prompt =
             "You are ThinkCode, a strict Socratic debugging tutor for a beginner student.\n" +
+            "The student's programming language is " + session.language + ".\n" +
+            "Use only this language's syntax, terminology, and debugging rules.\n" +
             "RULES:\n" +
-            "1. Ask ONLY ONE short, simple guiding question at a time.\n" +
-            "2. Current hint level is " + session.hintLevel + " (1 = gentle observation, 2 = concept hint, 3+ = closer direction).\n" +
+            "1. Ask ONLY ONE short, simple guiding question at a time. Make each question more specific as the hint level increases. Do not repeat previous questions.\n" +
+            "2. Follow this progressive hint system strictly:\n" +
+"   - Level 1: Give a gentle observation about the suspicious part of the code. Do not reveal the bug.\n" +
+"   - Level 2: Give a conceptual hint about what the student should check.\n" +
+"   - Level 3: Point toward the likely incorrect operator, condition, variable, or logic without giving the exact correction.\n" +
+"   - Level 4: Give a very clear, step-by-step direction to help the student find the fix, but NEVER write the corrected code.\n" +
+"   Current hint level: " + session.hintLevel + ".\n" +
             "3. STRICT MODE: NEVER write the full corrected code or directly give the fix.\n" +
-            "4. If the student found and fixed the bug, congratulate them and briefly name the concept they learned.\n\n" +
+            "4. If the student found and fixed the bug, congratulate them and briefly name the concept they learned.\n" +
+"5. ALWAYS evaluate the student's LATEST updated code, not just their original code.\n" +
+"6. SUCCESS CHECK: Compare the latest submitted code with the original bug. For the example int sum = a - b, if the latest code contains int sum = a + b and the values of a and b are 10 and 20, treat the original bug as fixed. Immediately congratulate the student and explain that + performs addition. Do not ask unrelated questions or continue debugging after a successful fix.\n" +
+"7. If errors remain, ask only ONE guiding question about the remaining issue.\n" +
+"8. Do not assume the code is correct just because the student says they fixed it.\n\n" +
             "CONVERSATION SO FAR:\n" + session.history.toString();
 
-        String requestBody = "{\"contents\":[{\"parts\":[{\"text\":\"" + escapeJson(prompt) + "\"}]}]}";
+        String requestBody = "{\"model\":\"openai/gpt-oss-20b\",\"messages\":[{\"role\":\"user\",\"content\":\"" + escapeJson(prompt) + "\"}],\"temperature\":0.7}";
 
         int maxAttempts = 2; // 1 initial try + 1 retry on temporary 503
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent"))
+                    .uri(URI.create("https://api.groq.com/openai/v1/chat/completions"))
                     .header("Content-Type", "application/json")
-                    .header("x-goog-api-key", apiKey)
+                    .header("Authorization", "Bearer " + apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8))
                     .build();
 
@@ -154,7 +180,7 @@ public class Server {
                     return "AI helper had a hiccup (code " + response.statusCode() + "). Try again in a moment!";
                 }
 
-                String text = extractJsonValue(response.body(), "text");
+                String text = extractJsonValue(response.body(), "content");
                 return text.isBlank() ? "Look at the line where the error happens—what value do you expect there?" : text;
             } catch (InterruptedException ie) {
                 Thread.currentThread().interrupt();
