@@ -6,7 +6,6 @@ It analyses the student's submitted code and problem description, then uses guid
 
 ## Key Features
 
-* **Prompt Engineering & Guardrails:** Enforces strict Socratic constraints at the system-prompt level so the LLM diagnoses the root cause internally while withholding complete solutions.
 - **AI-Powered Debugging:** Analyses submitted code and guides students through debugging.
 - **Multiple Programming Languages:** Supports Java, Python, C, C++, and JavaScript.
 - **Four Progressive Hint Levels:** Starts with gentle observations and gradually provides more specific guidance.
